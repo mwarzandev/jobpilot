@@ -2,7 +2,11 @@
 # The same image runs the web server or the queue worker (see docker/entrypoint.sh).
 FROM dunglas/frankenphp:1-php8.3
 
-RUN install-php-extensions pdo_pgsql pdo_sqlite pcntl intl zip opcache @composer
+# The base image gives frankenphp the "bind to port 80" file capability. Hosts like
+# Render block binaries with file capabilities ("Operation not permitted"), and we
+# listen on $PORT (> 1024) anyway, so the capability is removed.
+RUN install-php-extensions pdo_pgsql pdo_sqlite pcntl intl zip opcache @composer \
+ && setcap -r /usr/local/bin/frankenphp
 
 WORKDIR /app
 ENV COMPOSER_ALLOW_SUPERUSER=1 \
