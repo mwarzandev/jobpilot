@@ -94,14 +94,7 @@ php artisan serve
 composer run worker        # = php artisan queue:work --tries=1 --timeout=200
 ```
 
-On macOS/Linux, `composer run dev` starts the API, the worker and a log viewer in one terminal. On **Windows** use the two commands above: the log viewer in `composer run dev` (Laravel Pail) needs the `pcntl` extension, which Windows does not have. Avoid a plain `php artisan queue:listen` too: it stops every job after 60 seconds, which is shorter than a slow Gemini answer.
-
-**Upgrading an existing install?** Old resumes and jobs have no owner yet. Register in the app, then:
-
-```bash
-php artisan jobpilot:claim you@example.com   # give old data to your account
-php artisan jobpilot:reembed                  # rebuild embeddings at the new 768 size
-```
+On macOS/Linux you can use `composer run dev` instead, which starts both in one terminal.
 
 ### 2. Frontend (Next.js)
 
@@ -136,11 +129,9 @@ When the main model is overloaded, JobPilot retries and then switches to `GEMINI
 
 | Problem | Fix |
 |---|---|
-| `cURL error 60` or `77` (SSL certificate) | Point `curl.cainfo` and `openssl.cafile` in `php.ini` at a real `cacert.pem` (Laragon ships one in `C:\laragon\etc\ssl\cacert.pem`), then restart `php artisan serve` and the worker. |
-| "This model is currently experiencing high demand" | Google is overloaded. Wait a minute, or set `GEMINI_MODEL=gemini-flash-lite-latest`. |
-| "The AI task never started" | The queue worker is not running. Start `composer run worker`. |
-| "The AI task stopped unexpectedly" | The worker was closed or killed mid-task. Restart it and click the button again. |
-| Changed PHP code but the worker still runs the old code | `queue:work` keeps code in memory. Stop it (`Ctrl + C`) and start it again. |
+| AI button stays on "Waiting in queue" | The queue worker is not running. Start `composer run worker`. |
+| "This model is currently experiencing high demand" | Google is busy. Wait a minute and try again. |
+| `cURL error 60` (SSL certificate) on Windows | Set `curl.cainfo` in `php.ini` to a valid `cacert.pem` file. |
 
 ## API
 
