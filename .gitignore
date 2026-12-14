@@ -1,0 +1,32 @@
+# Secrets: never commit real keys
+.env
+.env.*
+!.env.example
+
+# Local databases and uploaded resumes
+*.sqlite
+*.sqlite-journal
+backend/storage/app/private/*
+!backend/storage/app/private/.gitignore
+
+# Dependencies and build output (each app also has its own .gitignore)
+node_modules/
+vendor/
+.next/
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Temporary file used while syncing this project
+.sync-*.tgz
+
+# Laravel runtime files (keep the .gitignore placeholders)
+backend/storage/framework/cache/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/storage/framework/testing/*
+backend/storage/logs/*
+!backend/storage/**/.gitignore
