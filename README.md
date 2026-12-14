@@ -2,7 +2,7 @@
 
 JobPilot helps you apply for jobs faster with the **Google Gemini API**. Paste a job post and the AI pulls out the details, scores how well your resume fits, writes a tailored cover letter, and prepares you for the interview. Semantic search lets you find saved jobs by meaning instead of exact keywords.
 
-**Stack:** Laravel 13 (REST API) · Next.js 16 + TypeScript + Tailwind CSS · Gemini API (generation + embeddings) · PostgreSQL / MySQL / SQLite
+**Stack:** Laravel 13 (REST API) · Next.js 16 + TypeScript + Tailwind CSS · Gemini API (generation + embeddings) · PostgreSQL + pgvector / SQLite · Docker
 
 ![Job page: match score, skill gap and cover letter](docs/job.png)
 
@@ -30,7 +30,9 @@ JobPilot helps you apply for jobs faster with the **Google Gemini API**. Paste a
 ## Project structure
 
 ```
+docker-compose.yml            Full stack: Postgres + API + worker + web app
 backend/                      Laravel API
+  Dockerfile, docker/entrypoint.sh  Image for the API and the worker (ROLE=web|worker|all)
   app/Services/GeminiService.php   Gemini REST client: JSON output, text, embeddings
   app/Services/JobAssistant.php    All prompts and AI features
   app/Services/ExperienceCalculator.php  Years of experience from the dates (not the AI's guess)
@@ -39,7 +41,7 @@ backend/                      Laravel API
   app/Http/Controllers/Api/        Auth, Resume, JobPost, Application, AiTask controllers
   routes/api.php                   API routes (auth + rate limits)
   tests/                           Feature + unit tests, Gemini mocked
-frontend/                     Next.js app
+frontend/                     Next.js app (Dockerfile builds a standalone server)
   src/app/login/page.tsx           Log in / create account
   src/app/(app)/page.tsx           Dashboard: stats, add job, smart search, pagination
   src/app/(app)/resume/page.tsx    Resume upload, parsed view and edit form
@@ -50,7 +52,7 @@ frontend/                     Next.js app
 
 ## Setup
 
-You need PHP 8.3+, Composer, Node.js 20+ and a free Gemini API key from https://aistudio.google.com/apikey.
+Quickest way: [Run with Docker](#run-with-docker). To run without Docker you need PHP 8.3+, Composer, Node.js 20+ and a free Gemini API key from https://aistudio.google.com/apikey.
 
 ### 1. Backend (Laravel)
 
@@ -111,6 +113,54 @@ npm run dev                  # http://localhost:3000
 2. Go to **My Resume** and upload your PDF. Check the details and use **Edit details** to fix anything the AI got wrong.
 3. On the **Dashboard**, paste a job description and click **Extract with AI**.
 4. Open the job and click **Analyze my fit**, **Write with AI** and **Generate questions**.
+
+## Run with Docker
+
+One command starts PostgreSQL (with pgvector), the API, the queue worker and the web app.
+
+```bash
+cp .env.example .env
+# put your GEMINI_API_KEY in .env, then create an APP_KEY:
+docker compose run --rm --no-deps backend php artisan key:generate --show
+# copy the printed "base64:..." value into APP_KEY in .env
+
+docker compose up --build
+```
+
+Open http://localhost:3000. The API runs on http://localhost:8000 and migrations run automatically.
+
+| Service | Image | What it does |
+|---|---|---|
+| `db` | `pgvector/pgvector:pg16` | PostgreSQL with the `vector` extension (smart search runs in the database) |
+| `backend` | `backend/Dockerfile` (FrankenPHP) | Laravel API on port 8000 |
+| `worker` | same image, `ROLE=worker` | Queue worker that calls Gemini |
+| `frontend` | `frontend/Dockerfile` | Next.js standalone server on port 3000 |
+
+The backend image runs in three modes through `ROLE`: `web` (API), `worker` (queue) or `all` (both in one container, handy for free hosting plans).
+
+## Deploy (free)
+
+A setup that costs nothing: **Neon** for PostgreSQL, **Render** for the API (Docker), **Vercel** for the web app.
+
+1. **Database (Neon).** Create a project at https://neon.tech and copy the connection string (`postgresql://...?sslmode=require`). pgvector is available on the free plan and the migrations enable it.
+2. **API (Render).** New **Web Service** from your GitHub repo, *Language: Docker*, *Root Directory*: `backend`. Environment variables:
+
+   | Key | Value |
+   |---|---|
+   | `APP_KEY` | output of `php artisan key:generate --show` |
+   | `APP_URL` | your Render URL, e.g. `https://jobpilot-api.onrender.com` |
+   | `DB_CONNECTION` | `pgsql` |
+   | `DB_URL` | the Neon connection string |
+   | `GEMINI_API_KEY` | your key |
+   | `ROLE` | `all` (API and worker in one free instance) |
+   | `RUN_MIGRATIONS` | `true` |
+   | `CORS_ALLOWED_ORIGINS` | your Vercel URL (add after step 3) |
+   | `REGISTRATION_OPEN` | `true` until you create your account, then `false` |
+
+   Health check path: `/up`.
+3. **Web app (Vercel).** Import the repo, set *Root Directory* to `frontend` and add `NEXT_PUBLIC_API_URL` = `https://<your-render-url>/api`. Deploy, then put the Vercel URL in `CORS_ALLOWED_ORIGINS` on Render.
+
+Free-plan notes: Render puts the API to sleep after 15 minutes without visits, so the first request can take about a minute. Uploaded PDFs are not kept between deploys (the parsed resume is in the database, so nothing breaks).
 
 ## Gemini models
 

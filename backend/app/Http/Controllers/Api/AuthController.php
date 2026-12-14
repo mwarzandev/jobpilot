@@ -19,6 +19,10 @@ class AuthController extends Controller
 {
     public function register(Request $request): JsonResponse
     {
+        // On a public demo, set REGISTRATION_OPEN=false after creating your own account,
+        // so strangers cannot sign up and spend your Gemini quota.
+        abort_unless(config('services.registration_open'), 403, 'New sign-ups are closed on this server.');
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],

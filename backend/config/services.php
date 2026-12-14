@@ -42,6 +42,8 @@ return [
         'search_per_minute' => (int) env('SEARCH_RATE_PER_MINUTE', 20),
     ],
 
+    'registration_open' => (bool) env('REGISTRATION_OPEN', true),
+
     'gemini' => [
         'key' => env('GEMINI_API_KEY'),
         'model' => env('GEMINI_MODEL', 'gemini-flash-latest'),
